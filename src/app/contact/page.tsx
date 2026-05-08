@@ -43,8 +43,17 @@ const budgets = [
   "Let's discuss",
 ];
 
+type FormState = {
+  name: string;
+  email: string;
+  company: string;
+  service: string;
+  budget: string;
+  message: string;
+};
+
 export default function ContactPage() {
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<FormState>({
     name: "",
     email: "",
     company: "",
@@ -52,7 +61,8 @@ export default function ContactPage() {
     budget: "",
     message: "",
   });
-  const [submitted, setSubmitted] = useState(false);
+  const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
+  const [errorMsg, setErrorMsg] = useState("");
   const [focused, setFocused] = useState<string | null>(null);
 
   const handleChange = (
@@ -61,9 +71,33 @@ export default function ContactPage() {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (!form.name || !form.email || !form.message) return;
+
+    setStatus("sending");
+    setErrorMsg("");
+
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        setStatus("success");
+        setForm({ name: "", email: "", company: "", service: "", budget: "", message: "" });
+      } else {
+        setStatus("error");
+        setErrorMsg(data.error || "Something went wrong. Please try again.");
+      }
+    } catch {
+      setStatus("error");
+      setErrorMsg("Network error. Please check your connection and try again.");
+    }
   };
 
   const inputStyle = (name: string) => ({
@@ -382,7 +416,7 @@ export default function ContactPage() {
 
             {/* Right — Form */}
             <div>
-              {submitted ? (
+              {status === "success" ? (
                 <div
                   style={{
                     padding: "80px 64px",
@@ -423,7 +457,7 @@ export default function ContactPage() {
                       marginBottom: "16px",
                     }}
                   >
-                    Message Received
+                    Message Sent
                   </h3>
                   <p
                     style={{
@@ -435,17 +469,23 @@ export default function ContactPage() {
                       fontWeight: 300,
                     }}
                   >
-                    Thank you for reaching out. We'll review your brief and
-                    respond with a thoughtful proposal within 24 hours.
+                    Thank you for reaching out. We've received your brief and will respond within 24 hours. Check your inbox for a confirmation email.
                   </p>
                   <div
                     style={{
                       width: "48px",
                       height: "1px",
                       background: "var(--accent-gold)",
-                      margin: "0 auto",
+                      margin: "0 auto 32px",
                     }}
                   />
+                  <button
+                    onClick={() => setStatus("idle")}
+                    className="btn-ghost"
+                    style={{ fontSize: "11px" }}
+                  >
+                    Send Another Message
+                  </button>
                 </div>
               ) : (
                 <form
@@ -532,10 +572,9 @@ export default function ContactPage() {
 
                   {/* Service */}
                   <div style={{ marginBottom: "40px" }}>
-                    <label style={labelStyle}>Service Needed *</label>
+                    <label style={labelStyle}>Service Needed</label>
                     <select
                       name="service"
-                      required
                       value={form.service}
                       onChange={handleChange}
                       onFocus={() => setFocused("service")}
@@ -550,7 +589,7 @@ export default function ContactPage() {
                         paddingRight: "32px",
                       }}
                     >
-                      <option value="" disabled style={{ background: "var(--bg-card)" }}>
+                      <option value="" style={{ background: "var(--bg-card)" }}>
                         Select a service...
                       </option>
                       {services.map((s) => (
@@ -576,7 +615,12 @@ export default function ContactPage() {
                         <button
                           key={b}
                           type="button"
-                          onClick={() => setForm((prev) => ({ ...prev, budget: b }))}
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              budget: prev.budget === b ? "" : b,
+                            }))
+                          }
                           style={{
                             background:
                               form.budget === b ? "var(--accent-gold)" : "transparent",
@@ -618,8 +662,35 @@ export default function ContactPage() {
                     />
                   </div>
 
-                  <button type="submit" className="btn-gold" style={{ width: "100%", justifyContent: "center" }}>
-                    Send Project Brief
+                  {/* Error message */}
+                  {status === "error" && (
+                    <div
+                      style={{
+                        marginBottom: "20px",
+                        padding: "14px 16px",
+                        border: "1px solid #C0392B40",
+                        background: "#C0392B10",
+                        color: "#E57373",
+                        fontSize: "13px",
+                        lineHeight: "1.6",
+                      }}
+                    >
+                      {errorMsg}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="btn-gold"
+                    disabled={status === "sending"}
+                    style={{
+                      width: "100%",
+                      justifyContent: "center",
+                      opacity: status === "sending" ? 0.7 : 1,
+                      cursor: status === "sending" ? "wait" : "pointer",
+                    }}
+                  >
+                    {status === "sending" ? "Sending…" : "Send Project Brief"}
                   </button>
 
                   <p

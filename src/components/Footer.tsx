@@ -63,10 +63,17 @@ export default function Footer() {
               Crafting premium digital experiences through elegant engineering and intelligent design.
             </p>
             <div style={{ display: "flex", gap: "16px", marginTop: "28px" }}>
-              {["LinkedIn", "X", "GitHub", "Dribbble"].map((s) => (
+              {[
+                { label: "LinkedIn", href: "https://www.linkedin.com/company/codevyrion/" },
+                { label: "X", href: "https://x.com/codevyrion" },
+                { label: "GitHub", href: "https://www.github.com/codevyrion" },
+                { label: "Dribbble", href: "https://dribbble.com/codevyrion" },
+              ].map((s) => (
                 <a
-                  key={s}
-                  href="#"
+                  key={s.label}
+                  href={s.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   style={{
                     fontFamily: "var(--font-body)",
                     fontSize: "11px",
@@ -79,7 +86,7 @@ export default function Footer() {
                   onMouseEnter={(e) => ((e.target as HTMLElement).style.color = "var(--accent-gold)")}
                   onMouseLeave={(e) => ((e.target as HTMLElement).style.color = "var(--text-muted)")}
                 >
-                  {s}
+                  {s.label}
                 </a>
               ))}
             </div>
@@ -186,10 +193,13 @@ export default function Footer() {
             © {year} Codevyrion. All rights reserved.
           </span>
           <div style={{ display: "flex", gap: "32px" }}>
-            {["Privacy Policy", "Terms of Service"].map((t) => (
-              <a
-                key={t}
-                href="#"
+            {[
+              { label: "Privacy Policy", href: "/privacy" },
+              { label: "Terms of Service", href: "/terms" },
+            ].map((t) => (
+              <Link
+                key={t.label}
+                href={t.href}
                 style={{
                   color: "var(--text-muted)",
                   fontSize: "12px",
@@ -200,8 +210,8 @@ export default function Footer() {
                 onMouseEnter={(e) => ((e.target as HTMLElement).style.color = "var(--text-secondary)")}
                 onMouseLeave={(e) => ((e.target as HTMLElement).style.color = "var(--text-muted)")}
               >
-                {t}
-              </a>
+                {t.label}
+              </Link>
             ))}
           </div>
         </div>

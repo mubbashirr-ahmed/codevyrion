@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
+
+// Mark as edge-compatible runtime for Cloudflare Pages
+export const runtime = "edge";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { name, email, company, service, budget, message } = body;
 
-    // Validate required fields
     if (!name || !email || !message) {
       return NextResponse.json(
         { error: "Name, email, and message are required." },
@@ -14,38 +16,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Build transporter from env vars
-    const smtpHost = process.env.SMTP_HOST;
-    const smtpPort = parseInt(process.env.SMTP_PORT || "587", 10);
-    const smtpUser = process.env.SMTP_USER;
-    const smtpPass = process.env.SMTP_PASS;
+    const apiKey = process.env.RESEND_API_KEY;
     const toEmail = process.env.CONTACT_EMAIL || "hello@codevyrion.com";
 
-    if (!smtpHost || !smtpUser || !smtpPass) {
-      // Log to console if SMTP not configured (dev fallback)
-      console.log("📧 [Contact Form Submission — SMTP not configured]");
+    // Dev fallback: log to console if Resend API key is not configured
+    if (!apiKey) {
+      console.log("📧 [Contact Form Submission — RESEND_API_KEY not configured]");
       console.log("From:", name, `<${email}>`);
       console.log("Company:", company || "N/A");
       console.log("Service:", service || "N/A");
       console.log("Budget:", budget || "N/A");
       console.log("Message:", message);
       return NextResponse.json(
-        { success: true, dev: true, message: "Message logged (SMTP not configured)." },
+        { success: true, dev: true, message: "Message logged (Resend API key not configured)." },
         { status: 200 }
       );
     }
 
-    const transporter = nodemailer.createTransport({
-      host: smtpHost,
-      port: smtpPort,
-      secure: smtpPort === 465,
-      auth: {
-        user: smtpUser,
-        pass: smtpPass,
-      },
-    });
+    const resend = new Resend(apiKey);
 
-    // Email to Codevyrion team
+    // Internal notification email to Codevyrion
     const internalHtml = `
       <div style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto; background: #07070A; color: #EDE8DF; padding: 40px; border: 1px solid #1C1C22;">
         <div style="border-bottom: 1px solid #C8A97E30; padding-bottom: 24px; margin-bottom: 32px;">
@@ -83,38 +73,44 @@ export async function POST(req: NextRequest) {
           <p style="color: #EDE8DF; font-size: 14px; margin: 0;"><strong>Service:</strong> ${service || "General enquiry"}</p>
           ${budget ? `<p style="color: #EDE8DF; font-size: 14px; margin: 8px 0 0;"><strong>Budget:</strong> ${budget}</p>` : ""}
         </div>
-        <p style="color: #9A9490; font-size: 14px; line-height: 1.8;">In the meantime, feel free to explore our work or reach out directly at <a href="mailto:hello@codevyrion.com" style="color: #C8A97E;">hello@codevyrion.com</a>.</p>
-        <div style="margin-top: 40px; padding-top: 24px; border-top: 1px solid #1C1C22; display: flex; justify-content: space-between;">
-          <div>
-            <p style="color: #EDE8DF; font-size: 14px; margin: 0; font-weight: 500;">The Codevyrion Team</p>
-            <p style="color: #55524E; font-size: 12px; margin: 4px 0 0;"><a href="https://codevyrion.com" style="color: #55524E;">codevyrion.com</a></p>
-          </div>
+        <p style="color: #9A9490; font-size: 14px; line-height: 1.8;">In the meantime, feel free to reach out directly at <a href="mailto:hello@codevyrion.com" style="color: #C8A97E;">hello@codevyrion.com</a>.</p>
+        <div style="margin-top: 40px; padding-top: 24px; border-top: 1px solid #1C1C22;">
+          <p style="color: #EDE8DF; font-size: 14px; margin: 0; font-weight: 500;">The Codevyrion Team</p>
+          <p style="color: #55524E; font-size: 12px; margin: 4px 0 0;">codevyrion.com</p>
         </div>
       </div>
     `;
 
-    // Send both emails in parallel
-    await Promise.all([
-      transporter.sendMail({
-        from: `"Codevyrion Website" <${smtpUser}>`,
-        to: toEmail,
+    // Send both emails in parallel via Resend
+    const [internalResult, autoReplyResult] = await Promise.all([
+      resend.emails.send({
+        from: "Codevyrion Website <onboarding@resend.dev>",
+        to: [toEmail],
         replyTo: email,
         subject: `New Inquiry from ${name}${company ? ` · ${company}` : ""}`,
         html: internalHtml,
       }),
-      transporter.sendMail({
-        from: `"Codevyrion" <${smtpUser}>`,
-        to: email,
+      resend.emails.send({
+        from: "Codevyrion <onboarding@resend.dev>",
+        to: [email],
         subject: "We received your message — Codevyrion",
         html: autoReplyHtml,
       }),
     ]);
 
+    if (internalResult.error || autoReplyResult.error) {
+      console.error("Resend error:", internalResult.error || autoReplyResult.error);
+      return NextResponse.json(
+        { error: "Failed to send email. Please try again or contact us directly." },
+        { status: 500 }
+      );
+    }
+
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (err) {
     console.error("Contact form error:", err);
     return NextResponse.json(
-      { error: "Failed to send message. Please try again or email us directly." },
+      { error: "Something went wrong. Please email us directly at hello@codevyrion.com" },
       { status: 500 }
     );
   }

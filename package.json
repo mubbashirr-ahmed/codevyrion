@@ -5,10 +5,9 @@
   "scripts": {
     "dev": "next dev -H 0.0.0.0 --turbopack",
     "start": "next start -H 0.0.0.0 -p ${PORT:-3000}",
-    "build": "next build",
+    "build": "npx @cloudflare/next-on-pages@1",  
     "build:local": "next build",
     "build:cf": "npx @cloudflare/next-on-pages",
-    "deploy:cf": "npx wrangler pages deploy",
     "lint": "bunx biome lint --write && bunx tsc --noEmit",
     "format": "bunx biome format --write"
   },
